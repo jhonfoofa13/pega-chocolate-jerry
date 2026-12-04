@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pega-chocolate do Jerry</title>
+<style>
+:root{--bg:#F4F7F4;--ink:#1B1E1B;--sub:#4C554C;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101510;--ink:#EAF1EA;--sub:#A9B8A9}}
+:root[data-theme="dark"]{--bg:#101510;--ink:#EAF1EA;--sub:#A9B8A9}
+html{scroll-padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:16px}
+h1{font-size:24px;margin:8px 0 4px;font-weight:700}
+.s{margin:0 0 14px;color:var(--sub);font-size:15px;max-width:380px;text-align:center;line-height:1.4}
+.wrap{position:relative;width:100%;max-width:380px;touch-action:none}
+canvas{width:100%;display:block;border-radius:14px;background:#1D6A22}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(18,70,26,.93);color:#fff;border-radius:14px}
+.ov[hidden]{display:none}
+.ov h2{margin:0 0 8px;font-size:24px}
+.ov p{margin:0 0 18px;line-height:1.4}
+button{font:inherit;font-weight:600;background:#fff;color:#12461A;border:0;border-radius:10px;padding:12px 26px;cursor:pointer}
+button:focus-visible{outline:3px solid #E8B84A;outline-offset:2px}
+</style>
+</head>
+<body>
+<h1>Pega-chocolate do Jerry</h1>
+<p class="s">Mova o Jerry com as setas do teclado ou arrastando o dedo. Pegue 15 chocolates e desvie dos chamados abertos.</p>
+<div class="wrap" id="wrap">
+<canvas id="c" role="img" aria-label="Jogo em que o Jerry pega chocolates que caem e desvia de chamados abertos"></canvas>
+<div class="ov" id="ov">
+<h2 id="ovT">Chocolate para o Jerry</h2>
+<p id="ovP">Pegue 15 chocolates. Cada chamado aberto que você pegar custa uma vida.</p>
+<button id="btn">Jogar</button>
+</div>
+</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),W=360,H=500;
+const dpr=Math.min(window.devicePixelRatio||1,2);
+cv.width=W*dpr;cv.height=H*dpr;ctx.scale(dpr,dpr);
+const ov=document.getElementById('ov'),ovT=document.getElementById('ovT'),ovP=document.getElementById('ovP'),btn=document.getElementById('btn'),wrap=document.getElementById('wrap');
+const GOAL=15,PW=92,PH=30,PY=H-56;
+let px=W/2,items=[],score=0,lives=3,run=false,last=0,spawn=0,flash=0,keys={l:false,r:false};
+
+function reset(){px=W/2;items=[];score=0;lives=3;spawn=0.4;flash=0}
+function start(){reset();ov.hidden=true;run=true;last=performance.now();requestAnimationFrame(loop)}
+function end(win){
+  run=false;
+  ovT.textContent=win?'Chocolate entregue!':'Fila de chamados lotada';
+  ovP.textContent=win?'O Jerry pegou os '+GOAL+' chocolates. Chamado solucionado.':'Os chamados abertos lotaram a fila do Jerry. Tente de novo.';
+  btn.textContent='Jogar de novo';ov.hidden=false;btn.focus();
+}
+function loop(t){
+  if(!run)return;
+  const dt=Math.min(0.033,(t-last)/1000);last=t;
+  update(dt);draw();requestAnimationFrame(loop);
+}
+function update(dt){
+  if(keys.l)px-=320*dt;
+  if(keys.r)px+=320*dt;
+  px=Math.max(PW/2,Math.min(W-PW/2,px));
+  spawn-=dt;
+  if(spawn<=0){
+    spawn=Math.max(0.36,0.95-score*0.035);
+    items.push({x:34+Math.random()*(W-68),y:-30,bug:Math.random()<0.26,v:120+score*7+Math.random()*30});
+  }
+  for(const it of items)it.y+=it.v*dt;
+  items=items.filter(it=>{
+    const w=it.bug?62:26,h=34;
+    if(it.y+h/2>=PY&&it.y-h/2<=PY+PH&&Math.abs(it.x-px)<(PW+w)/2-4){
+      if(it.bug){lives--;flash=0.25}else{score++}
+      return false;
+    }
+    return it.y<H+40;
+  });
+  if(flash>0)flash-=dt;
+  if(score>=GOAL)end(true);else if(lives<=0)end(false);
+}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function draw(){
+  ctx.fillStyle='#1D6A22';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='rgba(0,0,0,0.07)';
+  for(let y=0;y<H;y+=6)ctx.fillRect(0,y,W,2);
+  ctx.fillStyle='#F4F7F4';ctx.font='700 16px "Segoe UI",system-ui,sans-serif';ctx.textAlign='left';
+  ctx.fillText('Chocolates '+score+'/'+GOAL,16,30);
+  for(let i=0;i<3;i++){
+    ctx.fillStyle=i<lives?'#F4F7F4':'rgba(244,247,244,0.25)';
+    rr(W-24-i*22,16,16,16,4);ctx.fill();
+  }
+  for(const it of items){
+    if(it.bug){
+      ctx.fillStyle='#C0392B';rr(it.x-31,it.y-17,62,34,5);ctx.fill();
+      ctx.fillStyle='#fff';ctx.font='700 12px "Segoe UI",system-ui,sans-serif';ctx.textAlign='center';
+      ctx.fillText('Chamado',it.x,it.y-2);ctx.fillText('aberto',it.x,it.y+12);
+    }else{
+      const x=it.x-13,y=it.y-17;
+      ctx.fillStyle='#6B3E26';rr(x,y,26,34,3);ctx.fill();
+      ctx.strokeStyle='#8B5A3C';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.moveTo(x+13,y+8);ctx.lineTo(x+13,y+34);ctx.moveTo(x,y+21);ctx.lineTo(x+26,y+21);ctx.stroke();
+      ctx.fillStyle='#E8B84A';rr(x,y,26,8,3);ctx.fill();
+    }
+  }
+  ctx.fillStyle='#9AA09A';rr(px-PW/2,PY+4,PW,PH,7);ctx.fill();
+  ctx.fillStyle='#ECEFEC';rr(px-PW/2,PY,PW,PH,7);ctx.fill();
+  ctx.fillStyle='#1B1E1B';ctx.font='700 15px "Segoe UI",system-ui,sans-serif';ctx.textAlign='center';
+  ctx.fillText('Jerry',px,PY+20);
+  if(flash>0){ctx.fillStyle='rgba(192,57,43,'+(flash*1.4)+')';ctx.fillRect(0,0,W,H)}
+}
+function setX(e){
+  if(!run)return;
+  const r=cv.getBoundingClientRect();
+  px=(e.clientX-r.left)/r.width*W;
+}
+wrap.addEventListener('pointermove',setX);
+wrap.addEventListener('pointerdown',setX);
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft'||e.key==='a'){keys.l=true;e.preventDefault()}
+  if(e.key==='ArrowRight'||e.key==='d'){keys.r=true;e.preventDefault()}
+});
+document.addEventListener('keyup',e=>{
+  if(e.key==='ArrowLeft'||e.key==='a')keys.l=false;
+  if(e.key==='ArrowRight'||e.key==='d')keys.r=false;
+});
+btn.addEventListener('click',start);
+reset();draw();
+</script>
+</body>
+</html>
